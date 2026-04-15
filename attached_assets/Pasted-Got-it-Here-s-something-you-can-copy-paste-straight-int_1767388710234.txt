@@ -1,0 +1,240 @@
+Got it. Here’s something you can copy-paste straight into Replit’s AI as your request.
+
+⸻
+
+Prompt for Replit
+
+Goal: Add an ROI calculator panel to the summary screen of the Trade Show Hero game. It should use the number of ICPs netted in the round + a user-entered LTV to show rough revenue and ROI “now vs with a system like Best in Show”.
+
+⸻
+
+1. File to edit
+
+Open:
+	•	client/trade-show-hero.tsx
+(the main React component for the game)
+
+All changes below happen in this file.
+
+⸻
+
+2. Add constants and helper functions
+
+At the top of trade-show-hero.tsx, just under the existing imports, add:
+
+const SHOW_COST = 15000;      // assumed total cost of a single show
+const CLOSE_RATE = 0.25;      // assume 25% close rate on true ICP convos
+const UPLIFT_MULTIPLIER = 2.5; // system nets ~2.5x more ICPs
+
+function formatCurrency(value: number) {
+  if (!value || value <= 0) return "–";
+  return `$${value.toLocaleString(undefined, {
+    maximumFractionDigits: 0,
+  })}`;
+}
+
+function formatMultiplier(value: number) {
+  if (!value || value <= 0) return "–";
+  return `${value.toFixed(1)}×`;
+}
+
+
+⸻
+
+3. Add state for LTV input
+
+Inside the TradeShowHero component, near the other useState declarations, add:
+
+const [ltvInput, setLtvInput] = useState<string>("50000");
+
+
+⸻
+
+4. Add derived ROI calculations
+
+Find where we compute things like roundDone (or wherever we compute summary-related values). After:
+
+const roundDone = phase === "summary" || timeLeft <= 0;
+
+add:
+
+const parsedLtv =
+  Number(ltvInput.replace(/,/g, "").trim()) > 0
+    ? Number(ltvInput.replace(/,/g, "").trim())
+    : 0;
+
+const baseDeals = parsedLtv > 0 ? score.icps * CLOSE_RATE : 0;
+const baseRevenue = baseDeals * parsedLtv;
+
+const systemIcps = parsedLtv > 0 ? score.icps * UPLIFT_MULTIPLIER : 0;
+const systemDeals = systemIcps * CLOSE_RATE;
+const systemRevenue = systemDeals * parsedLtv;
+
+const baseRoi = baseRevenue > 0 ? baseRevenue / SHOW_COST : 0;
+const systemRoi = systemRevenue > 0 ? systemRevenue / SHOW_COST : 0;
+
+Here, score.icps is whatever we’re already using to track ICPs netted in the round.
+
+⸻
+
+5. Inject the ROI panel into the summary UI
+
+On the summary / results screen (where we already show the “This is what most teams are doing today…” copy and the Play again button), add a new <section> that only renders when roundDone is true.
+
+Right after the existing summary text and before the “Play again” button (or right before the closing container), insert:
+
+{roundDone && (
+  <section className="mt-6 rounded-3xl border border-slate-800 bg-slate-950/70 px-5 py-5 md:px-6 md:py-6 space-y-4">
+    <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
+      <div>
+        <p className="text-xs uppercase tracking-[0.22em] text-amber-300">
+          Quick ROI lens
+        </p>
+        <h3 className="text-lg md:text-xl font-semibold mt-1">
+          What this round would look like as a real show.
+        </h3>
+        <p className="text-xs md:text-sm text-slate-300 mt-2 max-w-xl">
+          Plug in a realistic lifetime value for a new customer. We&apos;ll use a
+          simple set of assumptions to show how much is at stake when you walk
+          into a show without a system.
+        </p>
+      </div>
+      <div className="flex flex-col items-start md:items-end gap-1">
+        <label className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+          LTV per customer
+        </label>
+        <input
+          type="text"
+          value={ltvInput}
+          onChange={(e) => setLtvInput(e.target.value)}
+          className="w-36 rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-sm text-slate-50 focus:outline-none focus:ring-1 focus:ring-emerald-400 focus:border-emerald-400"
+          placeholder="50000"
+        />
+        <p className="text-[10px] text-slate-500">
+          We assume a {Math.round(CLOSE_RATE * 100)}% close rate on real ICP
+          conversations and a ~${SHOW_COST.toLocaleString()} total show cost.
+        </p>
+      </div>
+    </div>
+
+    <div className="grid md:grid-cols-2 gap-4">
+      {/* Today column */}
+      <div className="rounded-2xl bg-slate-950/90 border border-slate-800/90 px-4 py-4 space-y-2">
+        <p className="text-xs uppercase tracking-[0.18em] text-slate-400">
+          This round as a real show
+        </p>
+        <p className="text-sm text-slate-200">
+          You netted{" "}
+          <span className="font-semibold text-emerald-300">
+            {score.icps} ICPs
+          </span>{" "}
+          out of a busy floor.
+        </p>
+        <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <p className="text-[11px] text-slate-400">Expected new customers</p>
+            <p className="text-base font-semibold">
+              {baseDeals ? baseDeals.toFixed(1) : "–"}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-400">
+              Expected revenue (LTV×deals)
+            </p>
+            <p className="text-base font-semibold">
+              {formatCurrency(baseRevenue)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-400">Show cost (assumed)</p>
+            <p className="text-base font-semibold">
+              {formatCurrency(SHOW_COST)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-400">
+              Approx. ROI on this round
+            </p>
+            <p className="text-base font-semibold">
+              {baseRoi ? formatMultiplier(baseRoi) : "–"}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* With a system column */}
+      <div className="rounded-2xl bg-gradient-to-br from-emerald-900/40 via-slate-950 to-slate-950 border border-emerald-500/70 px-4 py-4 space-y-2">
+        <p className="text-xs uppercase tracking-[0.18em] text-emerald-300">
+          With a Best in Show–style system
+        </p>
+        <p className="text-sm text-slate-200">
+          If you consistently netted around{" "}
+          <span className="font-semibold text-emerald-300">
+            {Math.round(systemIcps)}
+          </span>{" "}
+          ICPs per show (≈{UPLIFT_MULTIPLIER.toFixed(1)}× this round)…
+        </p>
+        <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <p className="text-[11px] text-slate-400">Expected new customers</p>
+            <p className="text-base font-semibold">
+              {systemDeals ? systemDeals.toFixed(1) : "–"}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-400">
+              Expected revenue (LTV×deals)
+            </p>
+            <p className="text-base font-semibold text-emerald-200">
+              {formatCurrency(systemRevenue)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-400">Same show cost</p>
+            <p className="text-base font-semibold">
+              {formatCurrency(SHOW_COST)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-slate-400">
+              Approx. ROI with a system
+            </p>
+            <p className="text-base font-semibold text-emerald-300">
+              {systemRoi ? formatMultiplier(systemRoi) : "–"}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-2 border-t border-slate-800/80 mt-3">
+      <p className="text-xs md:text-sm text-slate-300 max-w-xl">
+        If the gap between the two columns makes you a little uncomfortable,
+        that&apos;s the point. Best in Show builds the strategy, Hook Engine™, and
+        CRM backbone so your real shows look a lot more like the column on the
+        right than the one on the left.
+      </p>
+      <a
+        href="https://bestinshow.ag" // or replace with your HubSpot booking link
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-emerald-500 text-slate-900 text-xs font-semibold hover:bg-emerald-400 transition-colors"
+      >
+        Talk to Best in Show
+      </a>
+    </div>
+  </section>
+)}
+
+
+⸻
+
+6. Sanity check
+	•	No TypeScript errors.
+	•	ROI panel only shows on the summary / results view.
+	•	Changing the LTV input immediately recalculates both columns.
+	•	Assumptions are visible in small text so it doesn’t feel like hand-waving.
+
+⸻
+
+You can now feed this whole instruction block to Replit’s AI and let it implement the changes.

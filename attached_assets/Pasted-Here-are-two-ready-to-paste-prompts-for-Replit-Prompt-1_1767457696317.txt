@@ -1,0 +1,116 @@
+Here are two ready-to-paste prompts for Replit.
+
+⸻
+
+Prompt 1 – Add the ghost Best in Show level on the intro / level-select screen
+
+You’re working in trade-show-hero.tsx.
+
+I want to update the intro / level-select screen so it visually hints at a “fourth level” called Best in Show, without letting the player select it.
+
+Current state
+	•	The intro screen shows three prep options in cards:
+	•	“SHOW UP HUNGRY” (Hope & handshakes – acceptable)
+	•	“SHOW UP WITH A PLAN” (Swag & a shortlist – good)
+	•	“SHOW UP WITH A SYSTEM” (Primed & ready – better)
+	•	These cards are clickable and start the game with different settings.
+
+What to add
+	•	Add a fourth card to the right, for a ghost level named “Best in Show system”.
+	•	This card is never selectable:
+	•	No hover state or click handler.
+	•	Use pointer-events: none and a disabled cursor.
+	•	Visually it should look like a “ghosted” upgrade:
+	•	Same card layout and width as the other three.
+	•	40–50% opacity overall, or a subtle glass/frosted treatment.
+	•	A thin accent border using the Best in Show green we already use for the “system” level.
+	•	Title and copy are fully readable, just clearly less “active” than the other cards.
+	•	Copy for the ghost card:
+	•	Eyebrow: NEXT LEVEL
+	•	Title: BEST IN SHOW SYSTEM
+	•	Line 1 (small text): Strategy + Hook Engine™ + CRM backbone.
+	•	Line 2 (small text): Your team just shows up and runs the play.
+	•	Micro-copy at the bottom in very small, muted text:
+	•	Want this level? Talk to Best in Show after you play.
+
+When it appears
+	•	On the very first visit to the game, keep behavior as-is (only three cards).
+	•	After the player completes at least one round, the ghost card should appear whenever they return to the intro screen.
+	•	Implement this by:
+	•	Adding a boolean like hasCompletedRound in top-level state (where you track game phase/results).
+	•	Persist it to localStorage so the ghost card still appears if they refresh.
+	•	After a round ends (where you already show the results and “Play again” button), set hasCompletedRound = true.
+	•	In the intro screen render logic, conditionally render the ghost card only when hasCompletedRound is true.
+
+Layout & responsiveness
+	•	On desktop: show the four cards in a single row with consistent spacing. The ghost card should sit to the right of “SHOW UP WITH A SYSTEM”.
+	•	On mobile: stack them vertically. The ghost card should still be last, but maintain its low-opacity “locked” look.
+	•	Make sure the cards don’t wrap in an ugly way at medium breakpoints; use a responsive grid or flex with wrap and sensible min-widths.
+
+Code expectations
+	•	Refactor the level definitions into a small array of configs if needed (for the first 3), then render the ghost card separately with its disabled styling so it’s clear in the JSX.
+	•	Keep the intro heading and tagline copy exactly as they are now. Only add the ghost card and its styling/conditional render.
+
+⸻
+
+Prompt 2 – Replace the ROI modal with a 2-step post-game CTA about Best in Show
+
+Still in trade-show-hero.tsx, I want to remove the existing Quick ROI Lens flow and replace it with a 2-step post-game CTA that ties the game back to Best in Show.
+
+Remove the old ROI features
+	•	Delete the “Quick ROI Lens” button from the results / round-over screen.
+	•	Remove the ROI modal component and related state (anything used only for the ROI lens).
+
+New behavior after each round
+	•	When a round ends (where we currently show counts for ICPs, non-ICPs, and misses, plus the “Play again” button), automatically open a new modal instead of relying on a separate button.
+	•	The results screen in the background should remain visible but:
+	•	Slightly dimmed or blurred with a full-screen overlay behind the modal.
+
+Modal 1 – Reflection screen (“this is how shows feel today”)
+	•	Modal title:
+	•	If the floor felt noisy, that’s the point.
+	•	Short body copy paragraph:
+	•	Even when you “show up with a system”, hunting for ICPs in a crowded aisle is hard. Real shows are louder, messier, and you only get a few clear moments with the right people.
+	•	Under that, show a simple stats row for this round:
+	•	Label and value for:
+	•	Prep level: the label of the option they chose earlier (e.g. “Show up hungry”, “Show up with a plan”, or “Show up with a system”).
+	•	ICPs netted: total ICPs from this round.
+	•	Non-ICPs: total non-ICPs from this round.
+	•	Misses: misses from this round.
+	•	Use small cards or inline pills that match the game’s existing style.
+	•	Final sentence at the bottom of the modal:
+	•	Most teams walk into shows like this — hoping the good conversations add up.
+	•	Buttons at the bottom right:
+	•	Primary button: See the Best in Show level
+	•	Secondary button: Play again
+	•	Clicking Play again should close the modal and start a new round at the same prep level as last time.
+	•	Clicking See the Best in Show level opens Modal 2 (below).
+
+Modal 2 – Best in Show pitch (“fourth level” / co-pilot)
+	•	When Modal 2 opens, keep the background the same dimmed results screen.
+	•	Modal title:
+	•	Best in Show is the fourth level.
+	•	Short lead line:
+	•	Instead of hunting in the aisle, your ICPs should feel like they’re lining up at your booth.
+	•	Under this, show a simple 3-bullet list describing what Best in Show actually does, in this exact copy:
+	1.	We design your show strategy and ICP hit list.
+	2.	We build a Hook Engine™ — an on-brand booth game that pulls the right people in.
+	3.	We wire your CRM so every conversation becomes a tagged, followable record.
+	•	Below the bullets, add one bold sentence:
+	•	The result: more of your ICPs “line up at your booth” instead of you fishing in the aisle.
+	•	Buttons at the bottom right:
+	•	Primary: Talk to Best in Show
+	•	Secondary: Close and play again
+	•	The primary button should call the same handler we use elsewhere to open our contact / scheduling flow (e.g. navigate to the Best in Show contact section or open the existing “Talk to Best in Show” link). If that handler doesn’t exist, create a small helper that window.opens our contact URL in a new tab.
+	•	The secondary button closes the modal and starts a new round (same prep level).
+
+Implementation details
+	•	Use a single PostGameModal component that manages its own “step” (step = 1 for reflection, step = 2 for Best in Show pitch).
+	•	Step 1 is shown immediately when the round ends.
+	•	Clicking “See the Best in Show level” sets step = 2.
+	•	Closing or “Play again” resets step to 1 and hides the modal.
+	•	Keep styling consistent with the rest of the game: dark background, rounded corners, subtle shadow, typography weights matching the current UI.
+	•	Make sure the modal is fully responsive and readable on mobile. On smaller widths, stack the stats vertically instead of in a row.
+	•	After these changes there should be no references to the old ROI Lens button or modal.
+
+If you paste these into Replit’s AI assistant one at a time, it should have everything it needs to refactor the game exactly the way we’ve outlined.

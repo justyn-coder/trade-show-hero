@@ -1,0 +1,44 @@
+Got it. Here’s a cleaner, higher-level prompt you can drop straight into Replit for Ghostwriter:
+
+⸻
+
+I want to lock Trade Show Hero to desktop / laptop devices only and show a friendly full-screen message on smaller screens instead of trying to make the layout responsive.
+
+You don’t need to rewrite the game logic – just add a top-level guard and an overlay.
+
+What I want functionally
+	1.	Desktop-only behaviour
+	•	At the top level of the app (where the main layout / router is rendered), check the current viewport size.
+	•	If the viewport is too small for a good experience (phone or small tablet in portrait), do not render the game UI.
+	•	Instead, render a single full-screen warning panel.
+	•	On “normal” laptop / desktop sizes, the game should behave exactly as it does now.
+You can pick reasonable thresholds for “too small” – the goal is:
+	•	Phones should always see the warning.
+	•	Typical laptops / desktop monitors should always see the game.
+	2.	Full-screen warning overlay
+When the screen is too small:
+	•	Show a full-viewport overlay that blocks interaction with anything underneath.
+	•	Content should be something like:
+Title:
+“Best experienced on a laptop or desktop.”
+Body (short, 1–2 lines):
+“Trade Show Hero needs a wider screen so you can actually see the floor.
+Open this link on a laptop or desktop browser to play the game.”
+Button:
+Label: “Got it” (it can just dismiss the overlay or do nothing; the key is that the game itself is not playable on small screens).
+	3.	Styling guidance
+	•	The overlay should match the current dark, premium aesthetic:
+	•	Dark gradient / semi-transparent background over the whole app.
+	•	Centered card with rounded corners, soft shadow, and the same typography scale as the rest of the game.
+	•	If it’s easy, include a subtle visual using the existing Trade Show Hero / Best in Show branding:
+	•	For example, a faint / low-opacity Trade Show Hero logo or badge behind the text, or as a watermark in the top of the card.
+	•	Think “hero screen lightbox” – simple but on-brand.
+	4.	Behaviour details
+	•	The size check should:
+	•	Run when the app first mounts.
+	•	Update if the window is resized (so if someone rotates a tablet or drags a window bigger, the app can switch between overlay and game).
+	•	If there are SSR or “window is undefined” concerns, default to “show the game” and only apply the guard in the browser.
+
+In summary:
+Do not try to make the game responsive.
+Instead, add a small-screen detector at the top of the app and show a branded full-screen message for small devices, while keeping the current experience unchanged for laptops and desktops.

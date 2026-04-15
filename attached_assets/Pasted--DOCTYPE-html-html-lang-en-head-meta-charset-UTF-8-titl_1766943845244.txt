@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Trade Show Hero – Best in Show</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Favicon bundle (adjust paths if needed) -->
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png" />
+  <link rel="icon" type="image/png" sizes="180x180" href="favicon-180.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="favicon-512.png" />
+  <link rel="shortcut icon" href="favicon.ico" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top brand bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <!-- If you have the icon as an image, replace this circle with an <img>. -->
+        <div class="brand-icon">
+          <span>B</span>
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">Best in Show</div>
+          <div class="brand-tagline">Make every trade show pay.</div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- SCREEN: Intro & level select -->
+      <section id="screen-intro" class="screen screen--active">
+        <div class="intro-layout">
+          <div class="intro-copy">
+            <p class="eyebrow">Mini-game for AgTech founders</p>
+            <h1>Trade Show Hero</h1>
+            <p class="intro-subtitle">
+              A quick game that shows how far your current trade show game really reaches.
+            </p>
+
+            <div class="hero-badges">
+              <span class="hero-pill">Click to cast your net.</span>
+              <span class="hero-pill hero-pill--accent">Net ICPs. Dodge time-wasters.</span>
+            </div>
+
+            <h2 class="section-title">Which best describes your current trade show game?</h2>
+
+            <div class="level-grid">
+              <button class="level-card" data-level="1">
+                <div class="level-label">Level 1</div>
+                <div class="level-title">Show up hungry</div>
+                <p class="level-body">
+                  Good booth. Full team. One “come see us at our booth” LinkedIn post.
+                </p>
+              </button>
+
+              <button class="level-card" data-level="2">
+                <div class="level-label">Level 2</div>
+                <div class="level-title">Show up with a plan</div>
+                <p class="level-body">
+                  Level 1 + a basic target list and at least one pre-show email.
+                </p>
+              </button>
+
+              <button class="level-card" data-level="3">
+                <div class="level-label">Level 3</div>
+                <div class="level-title">Show up with a system</div>
+                <p class="level-body">
+                  Level 2 + named ICP targets, pre-booked meetings, and CRM follow-up.
+                </p>
+              </button>
+            </div>
+
+            <p class="intro-note">
+              Don’t overthink it. Pick what feels closest to what your team does today.
+            </p>
+          </div>
+
+          <!-- Right-hand hero art -->
+          <div class="intro-visual">
+            <!-- Replace this placeholder with your splash image -->
+            <div class="hero-art-frame">
+              <img src="images/trade-show-hero-splash.png"
+                   alt="Stylized illustration of a busy trade show floor with highlighted ideal prospects"
+                   class="hero-art-img" />
+            </div>
+            <p class="hero-art-caption">
+              You’re in the booth. The floor is moving. How many right conversations can you actually reach?
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN: Game -->
+      <section id="screen-game" class="screen">
+        <div class="game-layout">
+          <header class="game-hud">
+            <div class="hud-left">
+              <h2 id="hudTitle">Trade Show Floor</h2>
+              <p id="personaBlurb" class="persona-blurb">
+                <!-- Filled by script -->
+              </p>
+              <p class="hud-instructions">
+                Click on the floor to cast your net from your booth.  
+                Watch for flashing labels to spot ICPs. Avoid time-wasters.
+              </p>
+            </div>
+            <div class="hud-right">
+              <div class="hud-stat">
+                <span class="stat-label">Time left</span>
+                <span class="stat-value" id="timeRemaining">45s</span>
+              </div>
+              <div class="hud-stat">
+                <span class="stat-label">ICPs netted</span>
+                <span class="stat-value stat-value--good" id="icpCount">0</span>
+              </div>
+              <div class="hud-stat">
+                <span class="stat-label">Non-ICPs</span>
+                <span class="stat-value stat-value--warn" id="nonIcpCount">0</span>
+              </div>
+              <div class="hud-stat">
+                <span class="stat-label">Misses</span>
+                <span class="stat-value stat-value--bad" id="missCount">0</span>
+              </div>
+            </div>
+          </header>
+
+          <div class="canvas-wrapper">
+            <!-- Optional decorative background image behind the canvas -->
+            <div class="canvas-bg"></div>
+            <canvas id="floorCanvas" width="960" height="520">
+              Your browser doesn’t support canvas.
+            </canvas>
+            <div class="booth-label">Your booth</div>
+            <div class="zone-hints">
+              <span class="zone-hint zone-hint--far">FAR</span>
+              <span class="zone-hint zone-hint--mid">MID</span>
+              <span class="zone-hint zone-hint--near">NEAR</span>
+            </div>
+            <div class="hint-bubble" id="hintBubble"></div>
+          </div>
+
+          <div class="game-footer">
+            <button id="endRoundBtn" class="secondary-btn">End round early</button>
+            <button id="playAgainBtn" class="primary-btn primary-btn--ghost" hidden>Play again</button>
+          </div>
+
+          <!-- Summary overlay -->
+          <div id="summaryOverlay" class="summary-overlay" hidden>
+            <div class="summary-card">
+              <h3>Round summary</h3>
+              <p id="summaryHeadline"></p>
+              <ul class="summary-list">
+                <li><span>ICPs netted</span> <strong id="summaryIcp"></strong></li>
+                <li><span>Non-ICPs</span> <strong id="summaryNonIcp"></strong></li>
+                <li><span>Misses</span> <strong id="summaryMisses"></strong></li>
+              </ul>
+              <p class="summary-copy">
+                This is what your team is doing at every real show – just with higher stakes.
+                Best in Show designs the system around the booth: the pre-show plan, the hook,
+                and the CRM backbone so you don’t have to rely on luck.
+              </p>
+              <button class="primary-btn" id="summaryReplayBtn">Try another level</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

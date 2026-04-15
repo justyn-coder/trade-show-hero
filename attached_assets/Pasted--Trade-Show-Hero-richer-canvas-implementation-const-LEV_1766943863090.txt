@@ -1,0 +1,578 @@
+// Trade Show Hero – richer canvas implementation
+
+const LEVELS = {
+  1: {
+    id: 1,
+    name: "Show up hungry",
+    persona: "Hope & Handshakes – you show up hungry and talk to whoever walks by.",
+    reachFactor: 0.42, // fraction of canvas height
+    icpRatio: 0.35,
+    avatarCount: 26,
+    duration: 40
+  },
+  2: {
+    id: 2,
+    name: "Show up with a plan",
+    persona:
+      "Swag & a Shortlist – you’ve got some names, but the aisle still decides your day.",
+    reachFactor: 0.65,
+    icpRatio: 0.45,
+    avatarCount: 28,
+    duration: 45
+  },
+  3: {
+    id: 3,
+    name: "Show up with a system",
+    persona:
+      "Primed & Pipelined – you show up with targets, a hook, and a way to follow through.",
+    reachFactor: 0.92,
+    icpRatio: 0.6,
+    avatarCount: 30,
+    duration: 50
+  }
+};
+
+const ICP_LABELS = [
+  "Grower – 800 acres",
+  "Ops lead – 500 acres",
+  "Head of Farming",
+  "Vineyard manager – 300 acres",
+  "Co-op board member",
+  "Farm manager – 1,200 acres",
+  "Production lead – 4 ranches"
+];
+
+const NON_ICP_LABELS = [
+  "Consultant – no acres",
+  "Vendor – selling sensors",
+  "Media – writing a piece",
+  "Investor – just looking",
+  "Student – curious",
+  "Friend of the team",
+  "Random supplier"
+];
+
+let currentLevel = null;
+let canvas, ctx;
+let boothPos = { x: 0, y: 0 };
+let avatars = [];
+let nets = [];
+let lastFrameTime = 0;
+let isRunning = false;
+let timer = 0;
+let icpCount = 0;
+let nonIcpCount = 0;
+let missCount = 0;
+let hintBubbleEl;
+let hudTimeEl, hudIcpEl, hudNonIcpEl, hudMissEl, personaBlurbEl;
+let summaryOverlayEl, summaryHeadlineEl, summaryIcpEl, summaryNonIcpEl, summaryMissesEl;
+let playAgainBtn, endRoundBtn, summaryReplayBtn;
+let canvasWrapper;
+
+// Utility
+function rand(min, max) {
+  return Math.random() * (max - min) + min;
+}
+function choice(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+function clamp(v, min, max) {
+  return Math.min(Math.max(v, min), max);
+}
+
+// DOM init
+document.addEventListener("DOMContentLoaded", () => {
+  canvas = document.getElementById("floorCanvas");
+  ctx = canvas.getContext("2d");
+  canvasWrapper = document.querySelector(".canvas-wrapper");
+
+  hintBubbleEl = document.getElementById("hintBubble");
+  hudTimeEl = document.getElementById("timeRemaining");
+  hudIcpEl = document.getElementById("icpCount");
+  hudNonIcpEl = document.getElementById("nonIcpCount");
+  hudMissEl = document.getElementById("missCount");
+  personaBlurbEl = document.getElementById("personaBlurb");
+
+  summaryOverlayEl = document.getElementById("summaryOverlay");
+  summaryHeadlineEl = document.getElementById("summaryHeadline");
+  summaryIcpEl = document.getElementById("summaryIcp");
+  summaryNonIcpEl = document.getElementById("summaryNonIcp");
+  summaryMissesEl = document.getElementById("summaryMisses");
+
+  playAgainBtn = document.getElementById("playAgainBtn");
+  endRoundBtn = document.getElementById("endRoundBtn");
+  summaryReplayBtn = document.getElementById("summaryReplayBtn");
+
+  // Level selection
+  document.querySelectorAll(".level-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      const lvlId = parseInt(card.dataset.level, 10);
+      startLevel(LEVELS[lvlId]);
+    });
+  });
+
+  endRoundBtn.addEventListener("click", () => {
+    if (isRunning) {
+      endRound();
+    }
+  });
+  playAgainBtn.addEventListener("click", () => {
+    goToIntro();
+  });
+  summaryReplayBtn.addEventListener("click", () => {
+    summaryOverlayEl.hidden = true;
+    goToIntro();
+  });
+
+  canvas.addEventListener("click", onCanvasClick);
+  window.addEventListener("resize", resizeCanvas);
+
+  resizeCanvas();
+  renderIntroState();
+});
+
+function goToIntro() {
+  document.getElementById("screen-intro").classList.add("screen--active");
+  document.getElementById("screen-game").classList.remove("screen--active");
+  playAgainBtn.hidden = true;
+}
+
+// Start level
+function startLevel(levelConfig) {
+  currentLevel = levelConfig;
+
+  document.getElementById("screen-intro").classList.remove("screen--active");
+  document.getElementById("screen-game").classList.add("screen--active");
+
+  personaBlurbEl.textContent = levelConfig.persona;
+
+  icpCount = 0;
+  nonIcpCount = 0;
+  missCount = 0;
+  timer = levelConfig.duration;
+  updateHud();
+
+  summaryOverlayEl.hidden = true;
+  playAgainBtn.hidden = true;
+
+  avatars = [];
+  nets = [];
+  spawnInitialAvatars(levelConfig);
+
+  isRunning = true;
+  lastFrameTime = performance.now();
+  requestAnimationFrame(gameLoop);
+
+  showHint("You can only reach so far based on how you show up.");
+  setTimeout(() => showHint("Watch for flashing labels – those reveal who’s who."), 3500);
+}
+
+// HUD update
+function updateHud() {
+  hudTimeEl.textContent = `${Math.max(0, Math.ceil(timer))}s`;
+  hudIcpEl.textContent = icpCount;
+  hudNonIcpEl.textContent = nonIcpCount;
+  hudMissEl.textContent = missCount;
+}
+
+function showHint(text) {
+  hintBubbleEl.textContent = text;
+  hintBubbleEl.style.opacity = 1;
+  clearTimeout(showHint._timeout);
+  showHint._timeout = setTimeout(() => {
+    hintBubbleEl.style.opacity = 0;
+  }, 2600);
+}
+
+// Avatars
+function spawnInitialAvatars(levelConfig) {
+  const total = levelConfig.avatarCount;
+  const lanes = ["near", "mid", "far"];
+
+  for (let i = 0; i < total; i++) {
+    const lane = lanes[i % lanes.length];
+    const isICP = Math.random() < levelConfig.icpRatio;
+    const label = isICP ? choice(ICP_LABELS) : choice(NON_ICP_LABELS);
+
+    const y = laneToY(lane);
+    const x = rand(60, canvas.width - 60);
+    const speed = rand(18, 42) * (Math.random() < 0.5 ? -1 : 1);
+
+    avatars.push({
+      x,
+      y,
+      radius: 10,
+      lane,
+      isICP,
+      label,
+      speed,
+      labelVisible: false,
+      labelTimer: 0,
+      nextLabelTime: performance.now() + rand(600, 2800),
+      captured: false,
+      captureProgress: 0,
+      captureTarget: null
+    });
+  }
+}
+
+function laneToY(lane) {
+  const h = canvas.height;
+  if (lane === "far") return h * 0.22 + rand(-8, 8);
+  if (lane === "mid") return h * 0.45 + rand(-8, 8);
+  return h * 0.72 + rand(-8, 8); // near
+}
+
+// Game loop
+function gameLoop(ts) {
+  if (!isRunning) return;
+
+  const dt = (ts - lastFrameTime) / 1000;
+  lastFrameTime = ts;
+
+  timer -= dt;
+  if (timer <= 0) {
+    timer = 0;
+    updateHud();
+    endRound();
+    return;
+  }
+
+  updateAvatars(ts, dt);
+  updateNets(dt);
+  drawScene();
+
+  updateHud();
+  requestAnimationFrame(gameLoop);
+}
+
+function updateAvatars(now, dt) {
+  const w = canvas.width;
+
+  avatars.forEach((a) => {
+    if (a.captured) {
+      // Move avatar toward booth
+      if (a.captureTarget) {
+        a.captureProgress += dt / 0.4; // 0.4s travel
+        const t = clamp(a.captureProgress, 0, 1);
+        a.x = a.captureStart.x + (a.captureTarget.x - a.captureStart.x) * t;
+        a.y = a.captureStart.y + (a.captureTarget.y - a.captureStart.y) * t;
+      }
+      return;
+    }
+
+    a.x += a.speed * dt;
+    if (a.x < 40 || a.x > w - 40) {
+      a.speed *= -1;
+      a.x = clamp(a.x, 40, w - 40);
+    }
+
+    // Flashing labels
+    if (!a.labelVisible && now >= a.nextLabelTime) {
+      a.labelVisible = true;
+      a.labelTimer = rand(0.7, 1.2);
+      a.nextLabelTime = now + rand(2200, 4200);
+    }
+    if (a.labelVisible) {
+      a.labelTimer -= dt;
+      if (a.labelTimer <= 0) a.labelVisible = false;
+    }
+  });
+}
+
+function updateNets(dt) {
+  const newNets = [];
+  nets.forEach((net) => {
+    net.progress += dt / net.travelTime;
+    if (net.progress >= 1) {
+      // Resolve hit
+      resolveNetImpact(net);
+    } else {
+      newNets.push(net);
+    }
+  });
+  nets = newNets;
+}
+
+// Canvas click -> cast net
+function onCanvasClick(evt) {
+  if (!isRunning) return;
+  if (nets.length > 0) {
+    // Limit to one net in the air at once
+    showHint("One cast at a time. Make it count.");
+    return;
+  }
+
+  const rect = canvas.getBoundingClientRect();
+  const x = ((evt.clientX - rect.left) / rect.width) * canvas.width;
+  const y = ((evt.clientY - rect.top) / rect.height) * canvas.height;
+
+  castNet(x, y);
+}
+
+function castNet(targetX, targetY) {
+  const maxReach = canvas.height * currentLevel.reachFactor;
+
+  // If click is beyond reach, clamp target and warn
+  let clampedY = targetY;
+  let tooFar = false;
+  if (canvas.height - targetY > maxReach) {
+    clampedY = canvas.height - maxReach;
+    tooFar = true;
+  }
+
+  const net = {
+    startX: boothPos.x,
+    startY: boothPos.y,
+    targetX,
+    targetY: clampedY,
+    effectiveTargetY: clampedY,
+    progress: 0,
+    radius: 26,
+    travelTime: 0.5,
+    tooFar
+  };
+
+  if (tooFar) {
+    showHint("You didn’t prep enough to reach that far.");
+  }
+
+  nets.push(net);
+}
+
+function resolveNetImpact(net) {
+  // Final net position
+  const x =
+    net.startX + (net.targetX - net.startX) * 1.0;
+  const y =
+    net.startY + (net.effectiveTargetY - net.startY) * 1.0;
+
+  // Find nearest avatar within radius
+  let best = null;
+  let bestDist = Infinity;
+
+  avatars.forEach((a) => {
+    if (a.captured) return;
+    const dx = a.x - x;
+    const dy = a.y - y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < net.radius && dist < bestDist) {
+      best = a;
+      bestDist = dist;
+    }
+  });
+
+  if (!best) {
+    missCount++;
+    showHint("Line in the water, nothing in the net.");
+    return;
+  }
+
+  // Capture avatar and pull to booth
+  best.captured = true;
+  best.captureStart = { x: best.x, y: best.y };
+  best.captureTarget = { x: boothPos.x, y: boothPos.y + 8 };
+  best.captureProgress = 0;
+
+  if (best.isICP) {
+    icpCount++;
+    showHint("Nice. That’s an ICP you actually want in the booth.");
+  } else {
+    nonIcpCount++;
+    showHint("They’re nice… but they’re not going to move the needle.");
+  }
+}
+
+// Drawing
+function drawScene() {
+  const w = canvas.width;
+  const h = canvas.height;
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Background gradient
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#1b2345");
+  g.addColorStop(0.45, "#101528");
+  g.addColorStop(1, "#050610");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+
+  // Zone lines
+  ctx.strokeStyle = "rgba(255,255,255,0.08)";
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  const farY = h * 0.32;
+  const midY = h * 0.58;
+  ctx.beginPath();
+  ctx.moveTo(40, farY);
+  ctx.lineTo(w - 40, farY);
+  ctx.moveTo(40, midY);
+  ctx.lineTo(w - 40, midY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Zone labels
+  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  ctx.font = "700 26px Inter, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("FAR", w / 2, farY - 10);
+  ctx.fillText("MID", w / 2, (farY + midY) / 2 + 10);
+  ctx.fillText("NEAR", w / 2, (midY + h) / 2 + 10);
+
+  // Booth
+  ctx.save();
+  ctx.translate(boothPos.x, boothPos.y);
+  const boothWidth = 90;
+  const boothHeight = 40;
+  const boothTop = -boothHeight;
+  const boothGrad = ctx.createLinearGradient(
+    -boothWidth / 2,
+    boothTop,
+    boothWidth / 2,
+    boothTop + boothHeight
+  );
+  boothGrad.addColorStop(0, "#152841");
+  boothGrad.addColorStop(1, "#0a101e");
+  ctx.fillStyle = boothGrad;
+  ctx.strokeStyle = "rgba(245,200,106,0.7)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(
+    -boothWidth / 2,
+    boothTop,
+    boothWidth,
+    boothHeight,
+    10
+  );
+  ctx.fill();
+  ctx.stroke();
+
+  // Little logo on booth
+  ctx.fillStyle = "#f5c86a";
+  ctx.beginPath();
+  ctx.arc(0, boothTop + boothHeight / 2, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Nets
+  nets.forEach((net) => {
+    const t = net.progress;
+    const x = net.startX + (net.targetX - net.startX) * t;
+    const y = net.startY + (net.effectiveTargetY - net.startY) * t;
+
+    // Line
+    ctx.strokeStyle = "rgba(77,230,192,0.7)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(net.startX, net.startY - 25);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+
+    // Net bubble
+    ctx.fillStyle = "rgba(77,230,192,0.25)";
+    ctx.beginPath();
+    ctx.arc(x, y, net.radius * (0.6 + 0.4 * t), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(77,230,192,0.9)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, net.radius * (0.6 + 0.4 * t), 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  // Avatars
+  avatars.forEach((a) => {
+    // Glow for ICPs
+    if (a.isICP) {
+      ctx.fillStyle = "rgba(245,200,106,0.22)";
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, a.radius + 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = a.isICP ? "#f5c86a" : "#7aa3ff";
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, a.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flashing label
+    if (a.labelVisible) {
+      const paddingX = 8;
+      const paddingY = 4;
+      ctx.font = "11px Inter, system-ui, sans-serif";
+      const textWidth = ctx.measureText(a.label).width;
+      const boxWidth = textWidth + paddingX * 2;
+      const boxHeight = 18;
+
+      const boxX = clamp(
+        a.x - boxWidth / 2,
+        10,
+        w - boxWidth - 10
+      );
+      const boxY = a.y - a.radius - boxHeight - 6;
+
+      ctx.fillStyle = "rgba(5,8,20,0.95)";
+      ctx.strokeStyle = "rgba(255,255,255,0.18)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(a.label, boxX + paddingX, boxY + boxHeight / 2 + 0.5);
+    }
+  });
+}
+
+// Resize canvas to wrapper
+function resizeCanvas() {
+  if (!canvasWrapper || !canvas) return;
+  const rect = canvasWrapper.getBoundingClientRect();
+  const width = Math.min(rect.width - 16, 960);
+  const height = 520;
+
+  canvas.width = width;
+  canvas.height = height;
+
+  boothPos.x = canvas.width / 2;
+  boothPos.y = canvas.height - 36;
+
+  // Redraw static scene if not running
+  if (!isRunning && ctx) {
+    drawScene();
+  }
+}
+
+// End round
+function endRound() {
+  isRunning = false;
+  playAgainBtn.hidden = false;
+
+  summaryIcpEl.textContent = icpCount;
+  summaryNonIcpEl.textContent = nonIcpCount;
+  summaryMissesEl.textContent = missCount;
+
+  let headline;
+  if (icpCount === 0) {
+    headline = "If this were a real show, your booth would have gone home hungry.";
+  } else if (icpCount < nonIcpCount) {
+    headline =
+      "You pulled in some good conversations – and a lot of noise. That’s what a show without a system looks like.";
+  } else {
+    headline =
+      "Nice job. Imagine doing this with every show – and having it all in your CRM.";
+  }
+  summaryHeadlineEl.textContent = headline;
+
+  summaryOverlayEl.hidden = false;
+}
+
+// Simple intro idle render
+function renderIntroState() {
+  if (!ctx) return;
+  drawScene();
+}

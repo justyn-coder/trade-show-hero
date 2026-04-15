@@ -1,0 +1,61 @@
+You can paste this as a single prompt to Replit (or into the “Ask” panel). It assumes the end-of-round modal logic already exists:
+
+I want to overhaul the end-of-game UX for Trade Show Hero.
+
+Goal: Regardless of their score, the end of a round should feel like a “that was… fine, but not great” moment, then offer a clear path to “level up” with Best in Show.
+
+New flow
+
+When the round ends:
+	1.	Immediately show Modal A (“Adequate result”) over the dimmed game board.
+	2.	When the user clicks the primary button in Modal A, open Modal B (“Level up your trade show game”).
+	3.	Modal B is where the “Talk to Best in Show” CTA lives.
+	4.	The old “If the floor felt noisy” and “Best in Show is the fourth level” modals should be removed/retired.
+
+Modal A – content & behavior
+	•	Play a short sad trombone sound once when this modal opens. (You can either add a new audio asset or reuse an existing one; expose the path/constant at the top of the component.)
+	•	Copy:
+	•	Headline: You performed… well, adequately.
+	•	Sub-line: Which is how most teams walk out of a trade show.
+	•	Body paragraph:
+Busy floor, a few good conversations, a bunch of time-wasters, and that nagging feeling on the flight home that you *could have prepared better* and probably won’t follow up on everything the way you meant to.
+	•	Question line:
+Does this feel uncomfortably close to your real shows?
+	•	Optional stats strip under the body (use existing round data):
+	•	ICPs netted: <icpsNetted>
+	•	Time-wasters chased: <nonIcps>
+	•	Round time: <roundDuration>s
+	•	Subtext under the strip:
+"Adequate" is expensive when every show costs five figures.
+	•	Buttons:
+	•	Primary filled button: I want to be Best in Show → opens Modal B.
+	•	Secondary ghost button: Play again → closes Modal A and restarts the game with the same level.
+	•	The X/close in the top-right should behave the same as “Play again”.
+
+Modal B – content & behavior
+	•	Title: Level up your trade show game.
+	•	Sub-line:
+Best in Show is what happens when your ICPs line up at your booth instead of you fishing for them in the aisle.
+	•	Body text (render as bullets / numbered list):
+	1.	Show strategy & ICP hit list – we help you decide *who* you’re really there to meet and how you’ll find them.
+	2.	Hook Engine™ – we build a simple, on-brand booth game that pulls the right people in (and filters the swag-chasing time-wasters).
+	3.	CRM backbone – every useful conversation becomes a tagged, followable record instead of a stack of cards and good intentions.
+	•	Emphasized line at the bottom of the text block:
+The result: shows feel less like a gamble and more like a repeatable engine for pipeline.
+	•	Visual placeholder: Above or beside the text, add a container where we can drop a visual later. For now:
+	•	Left side: small thumbnail or faint capture of the current game board (chaotic floor).
+	•	Right side: same board but with a bright highlight on the player’s booth and a small queue of ICP avatars in front.
+	•	Labels under each:
+	•	Left: How most teams play the game.
+	•	Right: What a Best in Show system feels like.
+	•	If it’s easier, just create a styled box with these two captions and leave TODO comments where we’ll swap in actual artwork.
+	•	Buttons at the bottom:
+	•	Primary filled button: Talk to Best in Show – wire this to the existing contact / calendar CTA (same behavior as the main site’s “Talk to Best in Show” button).
+	•	Below it, a subtle text link: No thanks, I’ll keep rolling the dice – closes the modal and returns to the dimmed game result screen.
+
+Design notes
+	•	Reuse the current modal component, spacing, and typography so this feels consistent with the rest of the game.
+	•	Modal A should feel neutral-to-wry, not harsh; Modal B should feel like the “upgrade path” with a slightly brighter accent.
+	•	Make sure the previous ROI Lens modal and copy are no longer exposed in the main end-of-round flow (we’re simplifying the messaging).
+
+Please update the relevant React/TSX components (where the end-of-round result modals are currently implemented) to follow this new two-step flow and wire them to the existing game state (prep level, ICPS netted, non-ICPs, round time).
